@@ -1,12 +1,12 @@
 import "../src/lib.wang" as ocr;
-import "/Users/solarisneko/Desktop/Code/Wang-Projects/wang-bytes/src/lib.wang" as b;
+import bytes;
 
 @Version("1")
 
 fn SolidRgb(w: int32, h: int32, v: int64) -> string {
     var out: string = "";
     var i: int32 = 0;
-    while (i < w * h) { out += b.HexByte(v) + b.HexByte(v) + b.HexByte(v); i += 1; }
+    while (i < w * h) { out += bytes.HexByte(v) + bytes.HexByte(v) + bytes.HexByte(v); i += 1; }
     return out;
 }
 
@@ -15,14 +15,14 @@ fn grayscale_otsu_and_threshold(){
     const rgb: string = SolidRgb(4, 4, 20) + SolidRgb(4, 4, 200);
     const gray: string = ocr.Grayscale(rgb, 4, 8);
     AssertEq(gray.Len(), 32 * 2);
-    AssertEq(b.ByteAt(gray, 0), 20);
-    AssertEq(b.ByteAt(gray, 20), 200);
+    AssertEq(bytes.ByteAt(gray, 0), 20);
+    AssertEq(bytes.ByteAt(gray, 20), 200);
     const t: int32 = ocr.Otsu(gray);
     Assert(t >= 20 && t < 200);
     const bin: string = ocr.Threshold(gray, 100);
-    AssertEq(b.ByteAt(bin, 0), 0);
-    AssertEq(b.ByteAt(bin, 20), 1);
-    AssertEq(b.ByteAt(ocr.Invert(gray), 0), 235);
+    AssertEq(bytes.ByteAt(bin, 0), 0);
+    AssertEq(bytes.ByteAt(bin, 20), 1);
+    AssertEq(bytes.ByteAt(ocr.Invert(gray), 0), 235);
 }
 
 @Test
@@ -52,6 +52,9 @@ fn components_and_reading_order(){
     AssertEq(sorted.Get(1).X, 5);
     AssertEq(sorted.Get(1).Y, 3);
     AssertEq(sorted.Get(1).W, 2);
+    const first = sorted.Get(0);
+    first.Area = 0;
+    AssertEq(comps.Get(0).Area, 4);
     const filtered = ocr.Components(rows, w, h, 3);
     AssertEq(filtered.Len(), 1);
 }
@@ -104,7 +107,7 @@ fn RgbFromBin(binHex: string) -> string {
     var out: string = "";
     var i: int32 = 0;
     while (i < binHex.Len() / 2) {
-        if (b.ByteAt(binHex, i as int64) == 1) { out += "000000"; } else { out += "ffffff"; }
+        if (bytes.ByteAt(binHex, i as int64) == 1) { out += "000000"; } else { out += "ffffff"; }
         i += 1;
     }
     return out;

@@ -148,10 +148,14 @@ pub fn Components(binHex: string, w: int32, h: int32, minArea: int32) -> List<Bo
     return boxes;
 }
 
+fn CopyBox(box: Box) -> Box {
+    return new Box { X: box.X, Y: box.Y, W: box.W, H: box.H, Area: box.Area };
+}
+
 pub fn SortReadingOrder(boxes: List<Box>) -> List<Box> {
     const out: List<Box> = List.New();
     var i: int32 = 0;
-    while (i < boxes.Len()) { out.Push(boxes.Get(i)); i += 1; }
+    while (i < boxes.Len()) { out.Push(CopyBox(boxes.Get(i))); i += 1; }
     const n: int32 = out.Len();
     var a: int32 = 1;
     while (a < n) {
@@ -242,7 +246,7 @@ pub fn RecognizeBoxes(binHex: string, w: int32, boxes: List<Box>) -> string {
     const n: int32 = boxes.Len();
     if (n == 0) { return ""; }
     // copy and sort by Y then X (insertion sort)
-    var ordered: List<Box> = List.New();
+    const ordered: List<Box> = List.New();
     var i: int32 = 0;
     while (i < n) {
         const cur: Box = boxes.Get(i);
@@ -259,14 +263,7 @@ pub fn RecognizeBoxes(binHex: string, w: int32, boxes: List<Box>) -> string {
                 break;
             }
         }
-        const next: List<Box> = List.New();
-        var k: int32 = 0;
-        while (k < ordered.Len() + 1) {
-            if (k == pos) { next.Push(cur); }
-            if (k < ordered.Len()) { next.Push(ordered.Get(k)); }
-            k += 1;
-        }
-        ordered = next;
+        ordered.Insert(pos, CopyBox(cur));
         i += 1;
     }
     var out: string = "";
