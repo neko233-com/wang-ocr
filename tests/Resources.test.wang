@@ -1,36 +1,36 @@
-import io;
-import "../src/lib.wang" as ocr;
-import "../src/Resources.wang" as res;
+import IoStreams;
+import "../src/Ocr.wang" as Ocr;
+import "../src/Resources.wang" as Resources;
 
 @Version("1")
 
 @Test
 fn ocr_manifest_and_presets_resource(){
-    const m: string = io.read_all("src/resources/manifest.json");
-    Assert(res.ValidateManifest(m).Ok);
-    AssertEq(m.Trim(), res.ManifestJson());
-    AssertEq(res.ValidateManifest(r#"{}"#).Error, "name_mismatch");
-    const p = res.ParsePresets(io.read_all("src/resources/presets.json"));
+    const m: string = IoStreams.read_all("src/resources/manifest.json");
+    Assert(Resources.ValidateManifest(m).Ok);
+    AssertEq(m.Trim(), Resources.ManifestJson());
+    AssertEq(Resources.ValidateManifest(r#"{}"#).Error, "name_mismatch");
+    const p = Resources.ParsePresets(IoStreams.read_all("src/resources/presets.json"));
     Assert(p.Ok);
     Assert(p.UseOtsu);
     AssertEq(p.DefaultThreshold, 128);
     AssertEq(p.MinArea, 2);
-    AssertEq(res.ParsePresets(r#"{"default_threshold":300,"min_area":2,"otsu":true}"#).Error, "threshold_out_of_range");
-    AssertEq(res.ParsePresets("bad").Error, "invalid_json");
+    AssertEq(Resources.ParsePresets(r#"{"default_threshold":300,"min_area":2,"otsu":true}"#).Error, "threshold_out_of_range");
+    AssertEq(Resources.ParsePresets("bad").Error, "invalid_json");
 }
 
 @Test
 fn ocr_fixture_image_pipeline(){
-    const rgb: string = io.read_all("tests/resources/glyph.rgb.hex").Trim();
-    Assert(res.ValidateImage(rgb, 8, 4).Ok);
-    AssertEq(res.ValidateImage(rgb, 4, 4).Error, "rgb_size_mismatch");
-    const gray: string = ocr.Grayscale(rgb, 8, 4);
-    const t: int32 = ocr.Otsu(gray);
+    const rgb: string = IoStreams.read_all("tests/resources/glyph.rgb.hex").Trim();
+    Assert(Resources.ValidateImage(rgb, 8, 4).Ok);
+    AssertEq(Resources.ValidateImage(rgb, 4, 4).Error, "rgb_size_mismatch");
+    const gray: string = Ocr.Grayscale(rgb, 8, 4);
+    const t: int32 = Ocr.Otsu(gray);
     Assert(t >= 10 && t < 255);
-    const bin: string = ocr.Threshold(gray, t);
-    const boxes = ocr.Components(bin, 8, 4, 1);
+    const bin: string = Ocr.Threshold(gray, t);
+    const boxes = Ocr.Components(bin, 8, 4, 1);
     AssertEq(boxes.Len(), 2);
-    const sorted = ocr.SortReadingOrder(boxes);
+    const sorted = Ocr.SortReadingOrder(boxes);
     AssertEq(sorted.Get(0).X, 0);
     AssertEq(sorted.Get(0).Y, 0);
     AssertEq(sorted.Get(0).Area, 4);

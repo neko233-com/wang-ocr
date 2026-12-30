@@ -24,3 +24,5 @@ wang test --native tests/Ocr.test.wang
 
 - `src/resources/manifest.json`, `presets.json`; `src/Resources.wang`: `ManifestJson`, `ValidateManifest`, `ParsePresets(text)`, `ValidateImage(rgbHex, w, h)`
 - `tests/resources/glyph.rgb.hex` loaded via `io.read_all`; covered by `tests/Resources.test.wang`
+
+Current canonical source entry `src/Ocr.wang`; exact v3 lock ByteCodec e5fda831 and WangJson2251a7d, normal named-source installation. Focused stock0 VM/native each 5/5 on b7c9 primary compiler.

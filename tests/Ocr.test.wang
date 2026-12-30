@@ -1,28 +1,28 @@
-import "../src/lib.wang" as ocr;
-import bytes;
+import "../src/Ocr.wang" as Ocr;
+import ByteCodec;
 
 @Version("1")
 
 fn SolidRgb(w: int32, h: int32, v: int64) -> string {
     var out: string = "";
     var i: int32 = 0;
-    while (i < w * h) { out += bytes.HexByte(v) + bytes.HexByte(v) + bytes.HexByte(v); i += 1; }
+    while (i < w * h) { out += ByteCodec.HexByte(v) + ByteCodec.HexByte(v) + ByteCodec.HexByte(v); i += 1; }
     return out;
 }
 
 @Test
 fn grayscale_otsu_and_threshold(){
     const rgb: string = SolidRgb(4, 4, 20) + SolidRgb(4, 4, 200);
-    const gray: string = ocr.Grayscale(rgb, 4, 8);
+    const gray: string = Ocr.Grayscale(rgb, 4, 8);
     AssertEq(gray.Len(), 32 * 2);
-    AssertEq(bytes.ByteAt(gray, 0), 20);
-    AssertEq(bytes.ByteAt(gray, 20), 200);
-    const t: int32 = ocr.Otsu(gray);
+    AssertEq(ByteCodec.ByteAt(gray, 0), 20);
+    AssertEq(ByteCodec.ByteAt(gray, 20), 200);
+    const t: int32 = Ocr.Otsu(gray);
     Assert(t >= 20 && t < 200);
-    const bin: string = ocr.Threshold(gray, 100);
-    AssertEq(bytes.ByteAt(bin, 0), 0);
-    AssertEq(bytes.ByteAt(bin, 20), 1);
-    AssertEq(bytes.ByteAt(ocr.Invert(gray), 0), 235);
+    const bin: string = Ocr.Threshold(gray, 100);
+    AssertEq(ByteCodec.ByteAt(bin, 0), 0);
+    AssertEq(ByteCodec.ByteAt(bin, 20), 1);
+    AssertEq(ByteCodec.ByteAt(Ocr.Invert(gray), 0), 235);
 }
 
 @Test
@@ -43,9 +43,9 @@ fn components_and_reading_order(){
         }
         y += 1;
     }
-    const comps = ocr.Components(rows, w, h, 1);
+    const comps = Ocr.Components(rows, w, h, 1);
     AssertEq(comps.Len(), 2);
-    const sorted = ocr.SortReadingOrder(comps);
+    const sorted = Ocr.SortReadingOrder(comps);
     AssertEq(sorted.Get(0).W, 2);
     AssertEq(sorted.Get(0).H, 2);
     AssertEq(sorted.Get(0).Area, 4);
@@ -55,7 +55,7 @@ fn components_and_reading_order(){
     const first = sorted.Get(0);
     first.Area = 0;
     AssertEq(comps.Get(0).Area, 4);
-    const filtered = ocr.Components(rows, w, h, 3);
+    const filtered = Ocr.Components(rows, w, h, 3);
     AssertEq(filtered.Len(), 1);
 }
 
@@ -87,7 +87,7 @@ fn RenderOcrLine(text: string, scale: int32, letterGap: int32) -> string {
                     if (x >= pen && x < pen + 5 * scale) {
                         const gx: int32 = (x - pen) / scale;
                         const gy: int32 = y / scale;
-                        const tpl: string = ocr.GlyphTemplate(ch);
+                        const tpl: string = Ocr.GlyphTemplate(ch);
                         const bit: string = tpl.Substr(gy * 5 + gx, 1);
                         if (bit == "1") { on = true; }
                     }
@@ -107,7 +107,7 @@ fn RgbFromBin(binHex: string) -> string {
     var out: string = "";
     var i: int32 = 0;
     while (i < binHex.Len() / 2) {
-        if (bytes.ByteAt(binHex, i as int64) == 1) { out += "000000"; } else { out += "ffffff"; }
+        if (ByteCodec.ByteAt(binHex, i as int64) == 1) { out += "000000"; } else { out += "ffffff"; }
         i += 1;
     }
     return out;
@@ -129,9 +129,9 @@ fn recognize_bitmap_glyphs_and_spaces(){
     const h: int32 = 7 * scale;
     const bin: string = RenderOcrLine(line, scale, gap);
     const rgb: string = RgbFromBin(bin);
-    AssertEq(ocr.Recognize(rgb, w, h, 128), "WANG 233");
-    const comps = ocr.Components8(bin, w, h, 1);
+    AssertEq(Ocr.Recognize(rgb, w, h, 128), "WANG 233");
+    const comps = Ocr.Components8(bin, w, h, 1);
     AssertEq(comps.Len(), 7);
-    AssertEq(ocr.ClassifyGlyph(ocr.GlyphTemplate("A")), "A");
-    AssertEq(ocr.ClassifyGlyph(ocr.GlyphTemplate("9")), "9");
+    AssertEq(Ocr.ClassifyGlyph(Ocr.GlyphTemplate("A")), "A");
+    AssertEq(Ocr.ClassifyGlyph(Ocr.GlyphTemplate("9")), "9");
 }

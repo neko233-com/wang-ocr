@@ -1,7 +1,7 @@
 // wang-ocr — OCR front-end primitives over hex pixel buffers, built on wang-bytes.
 // Grayscale RGB24 -> 8-bit gray -> Otsu/threshold binarize -> connected components.
 
-import bytes;
+import ByteCodec;
 import "Glyphs.wang" as Glyphs;
 
 pub class Box {
@@ -17,11 +17,11 @@ pub fn Grayscale(rgbHex: string, w: int32, h: int32) -> string {
     var out: string = "";
     var i: int32 = 0;
     while (i < n) {
-        const r: int64 = bytes.ByteAt(rgbHex, (i * 3) as int64);
-        const g: int64 = bytes.ByteAt(rgbHex, (i * 3 + 1) as int64);
-        const b: int64 = bytes.ByteAt(rgbHex, (i * 3 + 2) as int64);
+        const r: int64 = ByteCodec.ByteAt(rgbHex, (i * 3) as int64);
+        const g: int64 = ByteCodec.ByteAt(rgbHex, (i * 3 + 1) as int64);
+        const b: int64 = ByteCodec.ByteAt(rgbHex, (i * 3 + 2) as int64);
         const y: int64 = (r * 299 + g * 587 + b * 114) / 1000;
-        out += bytes.HexByte(y);
+        out += ByteCodec.HexByte(y);
         i += 1;
     }
     return out;
@@ -31,8 +31,8 @@ pub fn Invert(grayHex: string) -> string {
     var out: string = "";
     var i: int32 = 0;
     while (i < grayHex.Len() / 2) {
-        const v: int64 = bytes.ByteAt(grayHex, i as int64);
-        out += bytes.HexByte(255 - v);
+        const v: int64 = ByteCodec.ByteAt(grayHex, i as int64);
+        out += ByteCodec.HexByte(255 - v);
         i += 1;
     }
     return out;
@@ -46,7 +46,7 @@ pub fn Otsu(grayHex: string) -> int32 {
     const n: int32 = grayHex.Len() / 2;
     i = 0;
     while (i < n) {
-        const v: int32 = bytes.ByteAt(grayHex, i as int64) as int32;
+        const v: int32 = ByteCodec.ByteAt(grayHex, i as int64) as int32;
         hist.Set(v, hist.Get(v) + 1);
         i += 1;
     }
@@ -86,7 +86,7 @@ pub fn Threshold(grayHex: string, t: int32) -> string {
     var out: string = "";
     var i: int32 = 0;
     while (i < grayHex.Len() / 2) {
-        const v: int32 = bytes.ByteAt(grayHex, i as int64) as int32;
+        const v: int32 = ByteCodec.ByteAt(grayHex, i as int64) as int32;
         if (v > t) { out += "01"; } else { out += "00"; }
         i += 1;
     }
@@ -102,7 +102,7 @@ pub fn Components(binHex: string, w: int32, h: int32, minArea: int32) -> List<Bo
     while (k < n) { seen.Push(0); k += 1; }
     var start: int32 = 0;
     while (start < n) {
-        if (seen.Get(start) == 0 && bytes.ByteAt(binHex, start as int64) == 1) {
+        if (seen.Get(start) == 0 && ByteCodec.ByteAt(binHex, start as int64) == 1) {
             const q: List<int32> = List.New();
             q.Push(start);
             seen.Set(start, 1);
@@ -124,19 +124,19 @@ pub fn Components(binHex: string, w: int32, h: int32, minArea: int32) -> List<Bo
                 area += 1;
                 if (cx > 0) {
                     const nb: int32 = cur - 1;
-                    if (seen.Get(nb) == 0 && bytes.ByteAt(binHex, nb as int64) == 1) { seen.Set(nb, 1); q.Push(nb); }
+                    if (seen.Get(nb) == 0 && ByteCodec.ByteAt(binHex, nb as int64) == 1) { seen.Set(nb, 1); q.Push(nb); }
                 }
                 if (cx + 1 < w) {
                     const nb: int32 = cur + 1;
-                    if (seen.Get(nb) == 0 && bytes.ByteAt(binHex, nb as int64) == 1) { seen.Set(nb, 1); q.Push(nb); }
+                    if (seen.Get(nb) == 0 && ByteCodec.ByteAt(binHex, nb as int64) == 1) { seen.Set(nb, 1); q.Push(nb); }
                 }
                 if (cy > 0) {
                     const nb: int32 = cur - w;
-                    if (seen.Get(nb) == 0 && bytes.ByteAt(binHex, nb as int64) == 1) { seen.Set(nb, 1); q.Push(nb); }
+                    if (seen.Get(nb) == 0 && ByteCodec.ByteAt(binHex, nb as int64) == 1) { seen.Set(nb, 1); q.Push(nb); }
                 }
                 if (cy + 1 < h) {
                     const nb: int32 = cur + w;
-                    if (seen.Get(nb) == 0 && bytes.ByteAt(binHex, nb as int64) == 1) { seen.Set(nb, 1); q.Push(nb); }
+                    if (seen.Get(nb) == 0 && ByteCodec.ByteAt(binHex, nb as int64) == 1) { seen.Set(nb, 1); q.Push(nb); }
                 }
             }
             if (area >= minArea) {
@@ -179,7 +179,7 @@ pub fn SortReadingOrder(boxes: List<Box>) -> List<Box> {
 // ---------------------------------------------------------------------------
 
 fn GlyphBit(tpl: string, x: int32, y: int32) -> int32 {
-    return bytes.ByteAt(tpl, (y * 5 + x) as int64) as int32 - 48;
+    return ByteCodec.ByteAt(tpl, (y * 5 + x) as int64) as int32 - 48;
 }
 
 // Normalize the box region of a binary buffer to a 35-char "0/1" 5x7 template.
@@ -200,7 +200,7 @@ pub fn NormalizeGlyph(binHex: string, w: int32, box: Box) -> string {
                 var xx: int32 = x0;
                 while (xx < x1) {
                     total += 1;
-                    if (bytes.ByteAt(binHex, (yy * w + xx) as int64) == 1) { ones += 1; }
+                    if (ByteCodec.ByteAt(binHex, (yy * w + xx) as int64) == 1) { ones += 1; }
                     xx += 1;
                 }
                 yy += 1;
@@ -294,7 +294,7 @@ pub fn Recognize(rgbHex: string, w: int32, h: int32, threshold: int32) -> string
     var ones: int32 = 0;
     var i: int32 = 0;
     while (i < n) {
-        if (bytes.ByteAt(raw, i as int64) == 1) { ones += 1; }
+        if (ByteCodec.ByteAt(raw, i as int64) == 1) { ones += 1; }
         i += 1;
     }
     var bin: string = raw;
@@ -317,7 +317,7 @@ pub fn Components8(binHex: string, w: int32, h: int32, minArea: int32) -> List<B
     while (k < n) { seen.Push(0); k += 1; }
     var start: int32 = 0;
     while (start < n) {
-        if (seen.Get(start) == 0 && bytes.ByteAt(binHex, start as int64) == 1) {
+        if (seen.Get(start) == 0 && ByteCodec.ByteAt(binHex, start as int64) == 1) {
             const q: List<int32> = List.New();
             q.Push(start);
             seen.Set(start, 1);
@@ -346,7 +346,7 @@ pub fn Components8(binHex: string, w: int32, h: int32, minArea: int32) -> List<B
                             const ny: int32 = cy + dy;
                             if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
                                 const nb: int32 = ny * w + nx;
-                                if (seen.Get(nb) == 0 && bytes.ByteAt(binHex, nb as int64) == 1) {
+                                if (seen.Get(nb) == 0 && ByteCodec.ByteAt(binHex, nb as int64) == 1) {
                                     seen.Set(nb, 1);
                                     q.Push(nb);
                                 }
