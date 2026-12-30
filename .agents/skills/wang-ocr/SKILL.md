@@ -32,3 +32,5 @@ Use the exact package API, not a guessed standard-library equivalent.
 - If the checked compiler or dependency rejects older syntax, migrate intentionally with tests; never disable ownership to hide a diagnostic. Do not claim TLS, live service, platform or production acceptance beyond actual evidence.
 
 Canonical current exact v3 lock: ByteCodec `e5fda831df8bcdfb8f518cdf58fb2223ad042fce`, WangJson `2251a7db0924db050484e8675f1cb55cd154744f`. Keep distribution origins and current Pascal aliases; normal exact install only. No native codec/system OCR dependency.
+
+Use `CheckedPixelCount` before raw image operations; invalid geometry/hex or fabricated region rejects before allocation. `OtsuHistogram` validates 256 counters and compares exact wide score; virtual count proof is not huge image throughput. Current affected VM/native8/8 stock0 b7c9.

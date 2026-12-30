@@ -135,3 +135,17 @@ fn recognize_bitmap_glyphs_and_spaces(){
     AssertEq(Ocr.ClassifyGlyph(Ocr.GlyphTemplate("A")), "A");
     AssertEq(Ocr.ClassifyGlyph(Ocr.GlyphTemplate("9")), "9");
 }
+
+@Test
+fn RejectsVirtualImageOverflowBeforeAllocation(){
+    const hi:int32=2147483647;AssertEq(Ocr.CheckedPixelCount("",hi,hi,6),0);AssertEq(Ocr.CheckedPixelCount("000000",65536,65536,6),0);
+    AssertEq(Ocr.Grayscale("000000",65536,65536),"");AssertEq(Ocr.Grayscale("00gg00",1,1),"");AssertEq(Ocr.Grayscale("000000",1,1),"00");
+    AssertEq(Ocr.Components("01",hi,hi,1).Len(),0);AssertEq(Ocr.Components8("01",65536,65536,1).Len(),0);AssertEq(Ocr.Components("01",1,1,0).Len(),0);AssertEq(Ocr.Components8("01",1,1,1).Len(),1);
+    AssertEq(Ocr.Recognize("000000",hi,hi,100),"");const bad=new Ocr.Box{X:hi,Y:0,W:hi,H:1,Area:1};AssertEq(Ocr.NormalizeGlyph("01",1,bad),"");const boxes:List<Ocr.Box> = List.New();boxes.Push(bad);AssertEq(Ocr.RecognizeBoxes("01",1,boxes),"");AssertEq(Ocr.ClassifyGlyph("0"),"");
+}
+
+@Test
+fn VirtualHistogramUsesExactWideScore(){
+    const hist:List<int64> = List.New();for i in 0..256{hist.Push(0);}hist.Set(20,500000000);hist.Set(200,500000000);AssertEq(Ocr.OtsuHistogram(hist),20);
+    hist.Set(200,600000000);AssertEq(Ocr.OtsuHistogram(hist),-1);hist.Set(200,-1);AssertEq(Ocr.OtsuHistogram(hist),-1);
+}

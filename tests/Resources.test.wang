@@ -38,3 +38,9 @@ fn ocr_fixture_image_pipeline(){
     AssertEq(sorted.Get(1).Y, 3);
     AssertEq(sorted.Get(1).Area, 2);
 }
+
+@Test
+fn RejectsDimensionAndPresetNarrowingOverflow(){
+    AssertEq(Resources.ValidateImage("000000",65536,65536).Error,"rgb_size_mismatch");AssertEq(Resources.ValidateImage("00gg00",1,1).Error,"invalid_hex");AssertEq(Resources.ValidateImage("",2147483647,2147483647).Error,"rgb_size_mismatch");
+    AssertEq(Resources.ParsePresets(r#"{"default_threshold":128,"min_area":2147483648,"otsu":true}"#).Error,"bad_min_area");Assert(Resources.ParsePresets(r#"{"default_threshold":128,"min_area":2147483647,"otsu":true}"#).Ok);
+}

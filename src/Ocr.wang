@@ -12,14 +12,22 @@ pub class Box {
     Area: int32;
 }
 
+// A single hex buffer uses signed string/list indexes. Check dimensions in i64
+// against the actual character capacity before any multiplication-driven allocation.
+pub fn CheckedPixelCount(hex:string,w:int32,h:int32,charsPerPixel:int32)->int32{
+    if(w<=0||h<=0||(charsPerPixel!=2&&charsPerPixel!=6)){return 0;}
+    const n:int64=(w as int64)*(h as int64);const count:int64=hex.Len() as int64;
+    if(n>count/(charsPerPixel as int64)||n*(charsPerPixel as int64)!=count||n>2147483647){return 0;}
+    return n as int32;
+}
 pub fn Grayscale(rgbHex: string, w: int32, h: int32) -> string {
-    const n: int32 = w * h;
+    const n=CheckedPixelCount(rgbHex,w,h,6);if(n==0||!ByteCodec.IsHex(rgbHex)){return "";}
     var out: string = "";
     var i: int32 = 0;
     while (i < n) {
-        const r: int64 = ByteCodec.ByteAt(rgbHex, (i * 3) as int64);
-        const g: int64 = ByteCodec.ByteAt(rgbHex, (i * 3 + 1) as int64);
-        const b: int64 = ByteCodec.ByteAt(rgbHex, (i * 3 + 2) as int64);
+        const r: int64 = ByteCodec.ByteAt(rgbHex, (i as int64) * 3);
+        const g: int64 = ByteCodec.ByteAt(rgbHex, (i as int64) * 3 + 1);
+        const b: int64 = ByteCodec.ByteAt(rgbHex, (i as int64) * 3 + 2);
         const y: int64 = (r * 299 + g * 587 + b * 114) / 1000;
         out += ByteCodec.HexByte(y);
         i += 1;
@@ -50,13 +58,17 @@ pub fn Otsu(grayHex: string) -> int32 {
         hist.Set(v, hist.Get(v) + 1);
         i += 1;
     }
-    var total: int64 = n as int64;
-    var sumAll: int64 = 0;
-    i = 0;
-    while (i < 256) { sumAll += i as int64 * hist.Get(i); i += 1; }
+    return OtsuHistogram(hist);
+}
+// Virtual/caller histogram with at most the representable one-buffer pixel count.
+// Invalid counts return -1 before sum/product; use this to avoid materializing pixels.
+pub fn OtsuHistogram(hist:ReadOnlyList<int64>)->int32{
+    if(hist.Len()!=256){return -1;}
+    var total:int64=0;var sumAll:int64=0;var i:int32=0;
+    while(i<256){const count=hist.Get(i);if(count<0||count>1073741823-total){return -1;}total+=count;sumAll+=(i as int64)*count;i+=1;}
     var sumB: int64 = 0;
     var wB: int64 = 0;
-    var best: int64 = -1;
+    var bestHi:int64=-1;var bestLo:int64=0;
     var bestT: int32 = 0;
     i = 0;
     while (i < 256) {
@@ -68,8 +80,10 @@ pub fn Otsu(grayHex: string) -> int32 {
                 const mB: int64 = sumB / wB;
                 const mF: int64 = (sumAll - sumB) / wF;
                 const d: int64 = mB - mF;
-                var varB: int64 = wB * wF * d * d;
-                if (varB > best) { best = varB; bestT = i; }
+                // Compare the exact nonnegative 96-bit score as base-2^32 limbs.
+                const prod=wB*wF;const factor=d*d;const low=(prod%4294967296)*factor;
+                const hi=(prod/4294967296)*factor+low/4294967296;const lo=low%4294967296;
+                if(hi>bestHi||(hi==bestHi&&lo>bestLo)){bestHi=hi;bestLo=lo;bestT=i;}
             } else {
                 sumB += i as int64 * hist.Get(i);
             }
@@ -96,7 +110,7 @@ pub fn Threshold(grayHex: string, t: int32) -> string {
 // 4-connected components on binary hex ("01" foreground). Returns boxes with Area >= minArea.
 pub fn Components(binHex: string, w: int32, h: int32, minArea: int32) -> List<Box> {
     const boxes: List<Box> = List.New();
-    const n: int32 = w * h;
+    const n=CheckedPixelCount(binHex,w,h,2);if(n==0||minArea<1||minArea>n||!ByteCodec.IsHex(binHex)){return boxes;}
     const seen: List<int32> = List.New();
     var k: int32 = 0;
     while (k < n) { seen.Push(0); k += 1; }
@@ -183,16 +197,22 @@ fn GlyphBit(tpl: string, x: int32, y: int32) -> int32 {
 }
 
 // Normalize the box region of a binary buffer to a 35-char "0/1" 5x7 template.
+fn ValidBox(binHex:string,w:int32,box:Box)->bool{
+    if(w<=0||binHex.Len()%2!=0||box.X<0||box.Y<0||box.W<=0||box.H<=0){return false;}
+    const n:int64=binHex.Len()/2;if(n%(w as int64)!=0){return false;}
+    const h:int64=n/(w as int64);return (box.X as int64)+(box.W as int64)<=w as int64&&(box.Y as int64)+(box.H as int64)<=h;
+}
 pub fn NormalizeGlyph(binHex: string, w: int32, box: Box) -> string {
+    if(!ValidBox(binHex,w,box)){return "";}
     var out: string = "";
     var ty: int32 = 0;
     while (ty < 7) {
-        const y0: int32 = box.Y + (ty * box.H) / 7;
-        const y1: int32 = box.Y + ((ty + 1) * box.H) / 7;
+        const y0: int32 = box.Y + (((ty as int64) * (box.H as int64)) / 7) as int32;
+        const y1: int32 = box.Y + ((((ty + 1) as int64) * (box.H as int64)) / 7) as int32;
         var tx: int32 = 0;
         while (tx < 5) {
-            const x0: int32 = box.X + (tx * box.W) / 5;
-            const x1: int32 = box.X + ((tx + 1) * box.W) / 5;
+            const x0: int32 = box.X + (((tx as int64) * (box.W as int64)) / 5) as int32;
+            const x1: int32 = box.X + ((((tx + 1) as int64) * (box.W as int64)) / 5) as int32;
             var total: int32 = 0;
             var ones: int32 = 0;
             var yy: int32 = y0;
@@ -206,7 +226,7 @@ pub fn NormalizeGlyph(binHex: string, w: int32, box: Box) -> string {
                 yy += 1;
             }
             // coverage >= 40% (integer arithmetic, no float)
-            if (total > 0 && ones * 5 >= total * 2) { out += "1"; } else { out += "0"; }
+            if (total > 0 && (ones as int64) * 5 >= (total as int64) * 2) { out += "1"; } else { out += "0"; }
             tx += 1;
         }
         ty += 1;
@@ -221,6 +241,7 @@ fn CharCodeOf(ch: string) -> int32 {
 
 // Hamming distance classifier against the built-in 5x7 glyph templates.
 pub fn ClassifyGlyph(norm: string) -> string {
+    if(norm.Len()!=35){return "";}for j in 0..35{const c=norm.Substr(j,1);if(c!="0"&&c!="1"){return "";}}
     const chars: string = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     var bestIdx: int32 = -1;
     var bestDist: int32 = 1000;
@@ -245,6 +266,7 @@ pub fn ClassifyGlyph(norm: string) -> string {
 pub fn RecognizeBoxes(binHex: string, w: int32, boxes: List<Box>) -> string {
     const n: int32 = boxes.Len();
     if (n == 0) { return ""; }
+    for k in 0..n{if(!ValidBox(binHex,w,boxes.Get(k))){return "";}}
     // copy and sort by Y then X (insertion sort)
     const ordered: List<Box> = List.New();
     var i: int32 = 0;
@@ -288,9 +310,9 @@ pub fn RecognizeBoxes(binHex: string, w: int32, boxes: List<Box>) -> string {
 }
 
 pub fn Recognize(rgbHex: string, w: int32, h: int32, threshold: int32) -> string {
-    const gray: string = Grayscale(rgbHex, w, h);
+    const n=CheckedPixelCount(rgbHex,w,h,6);if(n==0||threshold<0||threshold>255){return "";}
+    const gray: string = Grayscale(rgbHex, w, h);if(gray==""){return "";}
     const raw: string = Threshold(gray, threshold);
-    const n: int32 = w * h;
     var ones: int32 = 0;
     var i: int32 = 0;
     while (i < n) {
@@ -299,7 +321,7 @@ pub fn Recognize(rgbHex: string, w: int32, h: int32, threshold: int32) -> string
     }
     var bin: string = raw;
     // Auto-detect polarity: if bright pixels are the majority, treat dark pixels as ink.
-    if (ones * 2 > n) { bin = Threshold(Invert(gray), threshold); }
+    if ((ones as int64) * 2 > n as int64) { bin = Threshold(Invert(gray), threshold); }
     const boxes: List<Box> = Components8(bin, w, h, 1);
     return RecognizeBoxes(bin, w, boxes);
 }
@@ -311,7 +333,7 @@ pub fn GlyphTemplate(ch: string) -> string {
 // 8-connected components (diagonal neighbors included) for glyph extraction.
 pub fn Components8(binHex: string, w: int32, h: int32, minArea: int32) -> List<Box> {
     const boxes: List<Box> = List.New();
-    const n: int32 = w * h;
+    const n=CheckedPixelCount(binHex,w,h,2);if(n==0||minArea<1||minArea>n||!ByteCodec.IsHex(binHex)){return boxes;}
     const seen: List<int32> = List.New();
     var k: int32 = 0;
     while (k < n) { seen.Push(0); k += 1; }

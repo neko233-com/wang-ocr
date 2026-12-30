@@ -26,3 +26,5 @@ wang test --native tests/Ocr.test.wang
 - `tests/resources/glyph.rgb.hex` loaded via `io.read_all`; covered by `tests/Resources.test.wang`
 
 Current canonical source entry `src/Ocr.wang`; exact v3 lock ByteCodec e5fda831 and WangJson2251a7d, normal named-source installation. Focused stock0 VM/native each 5/5 on b7c9 primary compiler.
+
+Checked image geometry: positive dimensions, exact 2/6 hex characters per pixel, actual buffer length checked in int64 before index/area narrowing or allocation. Invalid geometry or hex returns empty output/validation error; invalid MinArea preset above int32 rejects. `OtsuHistogram(ReadOnlyList<int64>)` accepts exactly 256 nonnegative counts, bounded to one representable gray buffer (1,073,741,823 pixels), and compares exact wide score limbs without overflow; invalid histograms return -1. Tiny actual 1-billion virtual count witness uses 256 entries, no large image. Not a full OCR engine.
